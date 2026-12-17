@@ -8,6 +8,7 @@ import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isTunnelRunning } from "./tunnel-process.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -79,18 +80,6 @@ function hasBinary(name) {
   return new Promise((ok) => {
     const lookup = process.platform === "win32" ? "where" : "which";
     const child = spawn(lookup, [name], { stdio: "ignore" });
-    child.on("exit", (code) => ok(code === 0));
-    child.on("error", () => ok(false));
-  });
-}
-
-// True if a process whose command line matches `pattern` is already running.
-// Used so we don't spawn a second cloudflared when the tunnel is already up
-// in another terminal or as a launchd service. pgrep is mac/linux only.
-function isProcessRunning(pattern) {
-  return new Promise((ok) => {
-    if (process.platform === "win32") return ok(false);
-    const child = spawn("pgrep", ["-f", pattern], { stdio: "ignore" });
     child.on("exit", (code) => ok(code === 0));
     child.on("error", () => ok(false));
   });
@@ -291,7 +280,7 @@ if (cloudflareTunnel) {
     console.log(
       `${C.tunnel}tunnel${C.reset} │ cloudflared not installed — run: brew install cloudflared`,
     );
-  } else if (await isProcessRunning(`cloudflared.*tunnel.*run.*${cloudflareTunnel}`)) {
+  } else if (await isTunnelRunning(cloudflareTunnel)) {
     console.log(
       `${C.tunnel}tunnel${C.reset} │ cloudflared tunnel "${cloudflareTunnel}" already running — reusing it.`,
     );
